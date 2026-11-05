@@ -53,6 +53,9 @@ class Settings:
     part_prices_sheet_id: str  # flat cross-supplier price-comparison view; optional, see app/sheets_client.py
     # -- parts-catalog seed auto-refresh (see app/parts_catalog_sync.py) --
     parts_catalog_sheet_id: str  # the user's own "Saraburi Maintenence Sheet" id -- feeds app/known_parts_seed.txt
+    # -- the off switch (2026-11-05: the owner stopped NongTick; the work moved to the vehicle-tracker app) --
+    # Off unless NONGTICK_ON=1 in Railway: no scheduled digests, no LINE replies or pushes; the web pages still open.
+    bot_on: bool
 
 
 def _env(key: str, default: str = "") -> str:
@@ -96,6 +99,7 @@ def _load() -> Settings:
         supply_line_items_sheet_id=_env("SUPPLY_LINE_ITEMS_SHEET_ID"),
         part_prices_sheet_id=_env("PART_PRICES_SHEET_ID"),
         parts_catalog_sheet_id=_env("PARTS_CATALOG_SHEET_ID"),
+        bot_on=_env("NONGTICK_ON") == "1",
     )
 
 

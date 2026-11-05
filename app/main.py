@@ -18,6 +18,7 @@ from fastapi.staticfiles import StaticFiles
 
 from app import maintenance
 from app.bills_routes import router as bills_router
+from app.config import settings
 from app.db import init_db
 from app.jobs import start_scheduler
 from app.line_client import verify_signature
@@ -35,6 +36,10 @@ logger = logging.getLogger("ticketing.main")
 async def lifespan(app: FastAPI):
     init_db()
     maintenance.seed_default_tasks()
+    if not settings.bot_on:                     # stopped by the owner: nothing scheduled (set NONGTICK_ON=1 to bring it back)
+        logger.info("NongTick is OFF (NONGTICK_ON is not 1) -- no scheduler, LINE messages are ignored")
+        yield
+        return
     scheduler = start_scheduler()
     yield
     scheduler.shutdown(wait=False)
@@ -65,6 +70,9 @@ async def webhook(request: Request, x_line_signature: str = Header(default="", a
     if not verify_signature(body, x_line_signature):
         logger.warning("invalid LINE signature -- rejecting webhook request")
         return JSONResponse(status_code=400, content={"error": "invalid signature"})
+
+    if not settings.bot_on:                     # stopped: tell LINE "received" and do nothing
+        return {"status": "off"}
 
     payload = await request.json()
     events = payload.get("events", [])

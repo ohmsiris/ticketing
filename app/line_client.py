@@ -84,12 +84,18 @@ def _attach_quick_reply(messages: list[dict], quick_reply: Optional[list[QuickRe
 
 
 def reply_message(reply_token: str, texts: list[str], quick_reply: Optional[list[QuickReplyOption]] = None) -> None:
+    if not settings.bot_on:
+        logger.info("NongTick is off -- reply not sent")
+        return
     messages = _attach_quick_reply(_as_messages(texts), quick_reply)
     payload = {"replyToken": reply_token, "messages": messages}
     _post(REPLY_URL, payload)
 
 
 def push_message(user_id: str, texts: list[str], quick_reply: Optional[list[QuickReplyOption]] = None) -> None:
+    if not settings.bot_on:
+        logger.info("NongTick is off -- push not sent")
+        return
     if not user_id:
         logger.warning("push_message called with no user_id configured -- skipping send")
         return
