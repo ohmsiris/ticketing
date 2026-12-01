@@ -12,11 +12,11 @@ import logging
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI, Header, Request
+from fastapi import BackgroundTasks, FastAPI, Header, Request
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from app import maintenance
+from app import line_log, maintenance
 from app.bills_routes import router as bills_router
 from app.config import settings
 from app.db import init_db
@@ -56,6 +56,7 @@ app.include_router(slips_router)
 app.include_router(supplies_router)
 app.include_router(tickets_router)
 app.include_router(maintenance_router)
+app.include_router(line_log.router)
 
 
 @app.get("/health")
@@ -64,18 +65,21 @@ def health():
 
 
 @app.post("/webhook")
-async def webhook(request: Request, x_line_signature: str = Header(default="", alias="X-Line-Signature")):
+async def webhook(request: Request, background: BackgroundTasks,
+                  x_line_signature: str = Header(default="", alias="X-Line-Signature")):
     body = await request.body()
 
     if not verify_signature(body, x_line_signature):
         logger.warning("invalid LINE signature -- rejecting webhook request")
         return JSONResponse(status_code=400, content={"error": "invalid signature"})
 
-    if not settings.bot_on:                     # stopped: tell LINE "received" and do nothing
-        return {"status": "off"}
-
     payload = await request.json()
     events = payload.get("events", [])
+    # listen-only log of the group chat (app/line_log.py, owner 1 Dec 2026): stored after LINE has its answer, never replied to
+    background.add_task(line_log.record, events)
+
+    if not settings.bot_on:                     # stopped: tell LINE "received" and do nothing more
+        return {"status": "off"}
 
     for event in events:
         try:
